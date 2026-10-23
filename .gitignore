@@ -30,3 +30,6 @@ dist-ssr
 
 # Obsidian
 Space News/.obsidian
+
+# Local agent tooling
+.claude/
