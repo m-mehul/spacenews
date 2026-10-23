@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useSpaceStore } from '../store/useSpaceStore';
 import SectionHeader from './SectionHeader';
-import ErrorFallback from './ErrorFallback';
+import ErrorFallback, { StaleNotice } from './ErrorFallback';
 import { AsteroidSkeleton } from './Skeletons';
 import type { NeoAsteroid } from '../services/types';
 
@@ -66,15 +67,24 @@ function AsteroidCard({ asteroid }: { asteroid: NeoAsteroid }) {
 }
 
 export default function AsteroidsSection() {
-  const { asteroids, asteroidsCount, asteroidsLoading, asteroidsError, loadAsteroids } = useSpaceStore();
+  const { asteroids, asteroidsCount, asteroidsDate, asteroidsLoading, asteroidsError, loadAsteroids } = useSpaceStore(
+    useShallow((s) => ({
+      asteroids: s.asteroids,
+      asteroidsCount: s.asteroidsCount,
+      asteroidsDate: s.asteroidsDate,
+      asteroidsLoading: s.asteroidsLoading,
+      asteroidsError: s.asteroidsError,
+      loadAsteroids: s.loadAsteroids,
+    })),
+  );
 
   useEffect(() => {
     loadAsteroids();
   }, [loadAsteroids]);
 
-  if (asteroidsLoading) return <AsteroidSkeleton />;
-  if (asteroidsError) return <ErrorFallback message={asteroidsError} onRetry={loadAsteroids} />;
-  if (asteroids.length === 0) return null;
+  const retry = () => loadAsteroids(true);
+  const hasData = asteroids.length > 0;
+  const hazardous = asteroids.filter((a) => a.is_potentially_hazardous_asteroid).length;
 
   const sorted = [...asteroids].sort(
     (a, b) =>
@@ -87,14 +97,31 @@ export default function AsteroidsSection() {
       <SectionHeader
         tag="NeoWs"
         title="Near-Earth Asteroids"
-        subtitle={`${asteroidsCount} objects tracked today — sorted by closest approach`}
+        subtitle={
+          hasData
+            ? `${asteroidsCount} objects pass Earth today, ${hazardous} flagged potentially hazardous. Sorted by closest approach.`
+            : 'Objects making a close approach to Earth today'
+        }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sorted.slice(0, 9).map((a) => (
-          <AsteroidCard key={a.id} asteroid={a} />
-        ))}
-      </div>
+      {!hasData && asteroidsError && <ErrorFallback message={asteroidsError} onRetry={retry} />}
+      {!hasData && !asteroidsError && (asteroidsLoading || !asteroidsDate) && <AsteroidSkeleton />}
+      {!hasData && !asteroidsError && !asteroidsLoading && asteroidsDate && (
+        <p className="glass p-8 text-center text-sm text-text-dim max-w-md mx-auto">
+          No close approaches recorded for <span className="mono">{asteroidsDate}</span>.
+        </p>
+      )}
+
+      {hasData && (
+        <>
+          {asteroidsError && <StaleNotice message={asteroidsError} onRetry={retry} />}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {sorted.slice(0, 9).map((a) => (
+              <AsteroidCard key={a.id} asteroid={a} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
