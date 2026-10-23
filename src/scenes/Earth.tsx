@@ -1,15 +1,31 @@
-import { useRef, useMemo } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useRef, useMemo, useEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import earthTexturePath from '../assets/textures/earth_daymap.jpg';
+// NASA Visible Earth "Blue Marble" land/ocean/ice map, 2048x1024. Public domain.
+import earthTexturePath from '../assets/textures/earth_blue_marble_2048.jpg';
 
-/** Interactive 3D Earth with atmosphere glow and auto-rotation. */
-export default function Earth() {
+interface EarthProps {
+  segments?: number;
+  autoRotate?: boolean;
+  /** Called once the texture has loaded and the globe is mounted. */
+  onReady?: () => void;
+}
+
+/** 3D Earth with atmosphere glow and slow axial rotation. */
+export default function Earth({ segments = 64, autoRotate = true, onReady }: EarthProps) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const atmosphereRef = useRef<THREE.Mesh>(null);
 
-  const texture = useLoader(THREE.TextureLoader, earthTexturePath);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  const texture = useTexture(earthTexturePath, (t) => {
+    for (const tex of Array.isArray(t) ? t : [t]) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+    }
+  });
+
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
 
   /* Atmosphere shader */
   const atmosphereMaterial = useMemo(
@@ -37,30 +53,25 @@ export default function Earth() {
     [],
   );
 
-  useFrame(({ clock }) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y = clock.getElapsedTime() * 0.06;
-    }
-    if (atmosphereRef.current) {
-      atmosphereRef.current.rotation.y = clock.getElapsedTime() * 0.06;
+  useEffect(() => () => atmosphereMaterial.dispose(), [atmosphereMaterial]);
+
+  useFrame((_, delta) => {
+    if (autoRotate && meshRef.current) {
+      meshRef.current.rotation.y += delta * 0.06;
     }
   });
 
   return (
-    <group>
-      {/* Earth sphere */}
+    <group rotation={[0, 0, 0.41]}>
+      {/* Earth sphere (tilted ~23.4°) */}
       <mesh ref={meshRef}>
-        <sphereGeometry args={[2, 64, 64]} />
-        <meshStandardMaterial
-          map={texture}
-          roughness={0.8}
-          metalness={0.1}
-        />
+        <sphereGeometry args={[2, segments, segments]} />
+        <meshStandardMaterial map={texture} roughness={0.8} metalness={0.1} />
       </mesh>
 
-      {/* Atmosphere glow */}
-      <mesh ref={atmosphereRef} scale={[1.15, 1.15, 1.15]}>
-        <sphereGeometry args={[2, 64, 64]} />
+      {/* Atmosphere glow (view-dependent, so it doesn't need to rotate) */}
+      <mesh scale={1.15}>
+        <sphereGeometry args={[2, segments, segments]} />
         <primitive object={atmosphereMaterial} attach="material" />
       </mesh>
     </group>
