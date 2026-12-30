@@ -1,0 +1,80 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # APOD and the nasa.gov feed update in the early UTC morning; rebuilding every
+    # 3 hours keeps the live site at most a few hours behind NASA.
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch today's NASA data and build
+        # `npm run build` runs scripts/fetch-daily.mjs first (prebuild).
+        run: npm run build
+        env:
+          NASA_API_KEY: ${{ secrets.NASA_API_KEY }}
+          # If a NASA source is down, keep that section from the currently live site.
+          PREVIOUS_DATA_URL: https://m-mehul.github.io/spacenews/data/daily.json
+          BASE_PATH: /spacenews/
+
+      - name: Make sure the API key is not in the published files
+        env:
+          NASA_API_KEY: ${{ secrets.NASA_API_KEY }}
+        run: |
+          if [ -n "$NASA_API_KEY" ] && grep -rqF -- "$NASA_API_KEY" dist; then
+            echo "::error::NASA API key found in dist/ — refusing to deploy"
+            exit 1
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  keepalive:
+    # GitHub pauses scheduled workflows in public repos after 60 days with no
+    # repository activity. Re-enabling the workflow through the API on each
+    # scheduled run keeps the daily refresh going without extra commits.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
