@@ -1,18 +1,9 @@
-export {
-  fetchApod,
-  fetchNeoFeed,
-  fetchEpicImages,
-  getEpicImageUrl,
-  getRateLimit,
-  isDemoKey,
-  toIsoDate,
-  NasaApiError,
-} from './nasa';
+export { fetchDaily, getEpicImageUrl, toIsoDate } from './nasa';
 export type {
   ApodData,
   NeoAsteroid,
-  NeoFeedResponse,
   EpicImage,
-  NasaErrorKind,
-  RateLimitInfo,
+  NewsItem,
+  DailyData,
+  DailySection,
 } from './types';

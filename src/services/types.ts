@@ -10,6 +10,10 @@ export interface ApodData {
   media_type: 'image' | 'video' | 'other';
   thumbnail_url?: string;
   copyright?: string;
+  /** Where the daily job got it: the APOD API, or the APOD post in the nasa.gov feed. */
+  source?: 'apod-api' | 'nasa-feed';
+  /** Article page when the entry came from the nasa.gov feed. */
+  link?: string;
 }
 
 export interface NeoAsteroid {
@@ -19,10 +23,6 @@ export interface NeoAsteroid {
   absolute_magnitude_h: number;
   estimated_diameter: {
     meters: {
-      estimated_diameter_min: number;
-      estimated_diameter_max: number;
-    };
-    kilometers: {
       estimated_diameter_min: number;
       estimated_diameter_max: number;
     };
@@ -43,16 +43,6 @@ export interface NeoAsteroid {
   }[];
 }
 
-/**
- * NeoWs feed. The raw response also carries a `links` object whose URLs
- * embed the api_key, so it is deliberately left out of this type and never
- * stored or logged.
- */
-export interface NeoFeedResponse {
-  element_count: number;
-  near_earth_objects: Record<string, NeoAsteroid[]>;
-}
-
 export interface EpicImage {
   identifier: string;
   caption: string;
@@ -66,9 +56,28 @@ export interface EpicImage {
   };
 }
 
-export type NasaErrorKind = 'rate-limit' | 'timeout' | 'network' | 'http';
+export interface NewsItem {
+  title: string;
+  link: string;
+  /** ISO timestamp */
+  date: string;
+  categories: string[];
+  summary: string;
+  image: string | null;
+}
 
-export interface RateLimitInfo {
-  limit: number | null;
-  remaining: number | null;
+export type DailySection = 'apod' | 'neo' | 'epic' | 'news';
+
+/**
+ * public/data/daily.json, written by scripts/fetch-daily.mjs on a schedule.
+ * A section is null only if it has never been fetched successfully.
+ */
+export interface DailyData {
+  generatedAt: string;
+  /** When each section was last refreshed from NASA (older than generatedAt = kept from a previous run). */
+  updatedAt: Partial<Record<DailySection, string | null>>;
+  apod: ApodData | null;
+  neo: { date: string; element_count: number; asteroids: NeoAsteroid[] } | null;
+  epic: EpicImage[] | null;
+  news: NewsItem[] | null;
 }

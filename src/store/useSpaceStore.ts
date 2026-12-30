@@ -1,165 +1,113 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import {
-  fetchApod,
-  fetchNeoFeed,
-  fetchEpicImages,
-  getRateLimit,
-  toIsoDate,
-  NasaApiError,
-} from '../services/nasa';
-import type { ApodData, NeoAsteroid, EpicImage, RateLimitInfo } from '../services/types';
+import { fetchDaily } from '../services/nasa';
+import type { ApodData, DailySection, EpicImage, NeoAsteroid, NewsItem } from '../services/types';
 
-type CacheKey = 'apod' | 'neo' | 'epic';
+type SectionErrors = Record<DailySection, string | null>;
 
 interface SpaceState {
-  /* ── APOD ── */
+  /* ── Data (from public/data/daily.json) ── */
   apod: ApodData | null;
-  apodLoading: boolean;
-  apodError: string | null;
-  loadApod: (force?: boolean) => Promise<void>;
-
-  /* ── NEO ── */
   asteroids: NeoAsteroid[];
   asteroidsCount: number;
   asteroidsDate: string | null;
-  asteroidsLoading: boolean;
-  asteroidsError: string | null;
-  loadAsteroids: (force?: boolean) => Promise<void>;
-
-  /* ── EPIC ── */
   epicImages: EpicImage[];
-  epicLoading: boolean;
-  epicError: string | null;
-  loadEpic: (force?: boolean) => Promise<void>;
+  news: NewsItem[];
+  /** When the daily job last ran. */
+  generatedAt: string | null;
 
-  /* ── Cache / quota ── */
-  fetchedAt: Partial<Record<CacheKey, number>>;
-  rateLimit: RateLimitInfo;
+  /* ── Status ── */
+  loading: boolean;
+  /** Per-section problem: the feed is unreachable, the section is missing, or NASA hasn't refreshed it. */
+  errors: SectionErrors;
+  fetchedAt: number | null;
 
-  /* ── Global ── */
-  loadAll: () => Promise<void>;
+  /** Load the daily file; skipped if fetched in the last few minutes unless forced. */
+  loadDaily: (force?: boolean) => Promise<void>;
 }
 
-/**
- * Cache lifetimes. Responses are persisted to localStorage so reloads don't
- * spend quota (DEMO_KEY: ~30 req/hour, 50/day per IP).
- */
-const CACHE_MS: Record<CacheKey, number> = {
-  apod: 3 * 60 * 60 * 1000,
-  neo: 60 * 60 * 1000,
-  epic: 3 * 60 * 60 * 1000,
+/** Re-check the static file at most this often (it changes a few times a day). */
+const REFRESH_MS = 10 * 60 * 1000;
+/** A section not refreshed from NASA for this long is flagged as stale. */
+const STALE_MS = 30 * 60 * 60 * 1000;
+
+const NO_ERRORS: SectionErrors = { apod: null, neo: null, epic: null, news: null };
+
+const MISSING: Record<DailySection, string> = {
+  apod: "Today's Picture of the Day isn't available yet.",
+  neo: 'Asteroid data is unavailable right now.',
+  epic: 'EPIC Earth images are unavailable right now.',
+  news: 'NASA news is unavailable right now.',
 };
 
-function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : 'Something went wrong talking to NASA.';
+function staleNote(updatedAt: string | null | undefined): string | null {
+  if (!updatedAt || Date.now() - Date.parse(updatedAt) < STALE_MS) return null;
+  const when = new Date(updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `NASA hasn't refreshed this since ${when}.`;
 }
 
 export const useSpaceStore = create<SpaceState>()(
   persist(
-    (set, get) => {
-      const isFresh = (key: CacheKey) => {
-        const ts = get().fetchedAt[key];
-        return !!ts && Date.now() - ts < CACHE_MS[key];
-      };
+    (set, get) => ({
+      apod: null,
+      asteroids: [],
+      asteroidsCount: 0,
+      asteroidsDate: null,
+      epicImages: [],
+      news: [],
+      generatedAt: null,
 
-      const markFetched = (key: CacheKey) => ({
-        fetchedAt: { ...get().fetchedAt, [key]: Date.now() },
-        rateLimit: getRateLimit(),
-      });
+      loading: false,
+      errors: NO_ERRORS,
+      fetchedAt: null,
 
-      return {
-        // ── APOD ──
-        apod: null,
-        apodLoading: false,
-        apodError: null,
-        loadApod: async (force = false) => {
-          const s = get();
-          if (s.apodLoading || (!force && s.apod && isFresh('apod'))) return;
-          set({ apodLoading: true, apodError: null });
-          try {
-            let data: ApodData;
-            try {
-              data = await fetchApod();
-            } catch (e) {
-              // Today's entry can be missing or the service can hiccup; fall back to yesterday.
-              if (e instanceof NasaApiError && e.kind === 'rate-limit') throw e;
-              const yesterday = new Date();
-              yesterday.setDate(yesterday.getDate() - 1);
-              data = await fetchApod(toIsoDate(yesterday));
-            }
-            set({ apod: data, apodLoading: false, ...markFetched('apod') });
-          } catch (e) {
-            set({ apodError: errorMessage(e), apodLoading: false, rateLimit: getRateLimit() });
-          }
-        },
-
-        // ── Asteroids ──
-        asteroids: [],
-        asteroidsCount: 0,
-        asteroidsDate: null,
-        asteroidsLoading: false,
-        asteroidsError: null,
-        loadAsteroids: async (force = false) => {
-          const s = get();
-          const today = toIsoDate();
-          if (s.asteroidsLoading) return;
-          if (!force && s.asteroids.length > 0 && s.asteroidsDate === today && isFresh('neo')) return;
-          set({ asteroidsLoading: true, asteroidsError: null });
-          try {
-            const feed = await fetchNeoFeed(today);
-            set({
-              asteroids: Object.values(feed.near_earth_objects).flat(),
-              asteroidsCount: feed.element_count,
-              asteroidsDate: today,
-              asteroidsLoading: false,
-              ...markFetched('neo'),
-            });
-          } catch (e) {
-            set({ asteroidsError: errorMessage(e), asteroidsLoading: false, rateLimit: getRateLimit() });
-          }
-        },
-
-        // ── EPIC ──
-        epicImages: [],
-        epicLoading: false,
-        epicError: null,
-        loadEpic: async (force = false) => {
-          const s = get();
-          if (s.epicLoading || (!force && s.epicImages.length > 0 && isFresh('epic'))) return;
-          set({ epicLoading: true, epicError: null });
-          try {
-            const imgs = await fetchEpicImages();
-            set({ epicImages: imgs, epicLoading: false, ...markFetched('epic') });
-          } catch (e) {
-            set({ epicError: errorMessage(e), epicLoading: false, rateLimit: getRateLimit() });
-          }
-        },
-
-        // ── Cache / quota ──
-        fetchedAt: {},
-        rateLimit: { limit: null, remaining: null },
-
-        // ── Load all ──
-        loadAll: async () => {
-          const { loadApod, loadAsteroids, loadEpic } = get();
-          await Promise.allSettled([loadApod(), loadAsteroids(), loadEpic()]);
-        },
-      };
-    },
+      loadDaily: async (force = false) => {
+        const s = get();
+        if (s.loading) return;
+        if (!force && s.fetchedAt && Date.now() - s.fetchedAt < REFRESH_MS) return;
+        set({ loading: true });
+        try {
+          const d = await fetchDaily();
+          const sectionError = (key: DailySection, present: boolean) =>
+            present ? staleNote(d.updatedAt[key]) : MISSING[key];
+          set({
+            apod: d.apod,
+            asteroids: d.neo?.asteroids ?? [],
+            asteroidsCount: d.neo?.element_count ?? 0,
+            asteroidsDate: d.neo?.date ?? null,
+            epicImages: d.epic ?? [],
+            news: d.news ?? [],
+            generatedAt: d.generatedAt,
+            errors: {
+              apod: sectionError('apod', !!d.apod),
+              neo: sectionError('neo', !!d.neo),
+              epic: sectionError('epic', !!d.epic?.length),
+              news: sectionError('news', !!d.news?.length),
+            },
+            fetchedAt: Date.now(),
+            loading: false,
+          });
+        } catch (e) {
+          const message = e instanceof Error ? e.message : 'Something went wrong loading NASA data.';
+          set({ loading: false, errors: { apod: message, neo: message, epic: message, news: message } });
+        }
+      },
+    }),
     {
       name: 'space-hopper-cache',
-      version: 1,
+      // v2: data now comes from the daily file instead of per-endpoint API calls.
+      version: 2,
+      migrate: () => ({}) as SpaceState,
       storage: createJSONStorage(() => localStorage),
-      // Persist data only — never loading/error flags.
+      // Persist data only, so a revisit renders instantly (and offline) before revalidating.
       partialize: (s) => ({
         apod: s.apod,
         asteroids: s.asteroids,
         asteroidsCount: s.asteroidsCount,
         asteroidsDate: s.asteroidsDate,
         epicImages: s.epicImages,
-        fetchedAt: s.fetchedAt,
-        rateLimit: s.rateLimit,
+        news: s.news,
+        generatedAt: s.generatedAt,
       }),
     },
   ),

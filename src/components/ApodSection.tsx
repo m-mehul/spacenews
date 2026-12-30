@@ -49,7 +49,7 @@ function ApodMedia({ apod }: { apod: ApodData }) {
         {failed ? "NASA's API didn't return a usable image for this entry." : "Today's entry isn't a still image."}
       </p>
       <a
-        href={`https://apod.nasa.gov/apod/ap${apod.date.slice(2).replaceAll('-', '')}.html`}
+        href={apod.link ?? `https://apod.nasa.gov/apod/ap${apod.date.slice(2).replaceAll('-', '')}.html`}
         target="_blank"
         rel="noopener noreferrer"
         className="text-sm text-accent-bright hover:text-white transition-colors"
@@ -62,15 +62,15 @@ function ApodMedia({ apod }: { apod: ApodData }) {
 
 /** Astronomy Picture of the Day section. */
 export default function ApodSection() {
-  const { apod, apodError, loadApod } = useSpaceStore(
-    useShallow((s) => ({ apod: s.apod, apodError: s.apodError, loadApod: s.loadApod })),
+  const { apod, apodError, loadDaily } = useSpaceStore(
+    useShallow((s) => ({ apod: s.apod, apodError: s.errors.apod, loadDaily: s.loadDaily })),
   );
 
   useEffect(() => {
-    loadApod();
-  }, [loadApod]);
+    loadDaily();
+  }, [loadDaily]);
 
-  const retry = () => loadApod(true);
+  const retry = () => loadDaily(true);
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -90,6 +90,16 @@ export default function ApodSection() {
               <p className="text-text-dim text-sm sm:text-base leading-relaxed">{apod.explanation}</p>
               {apod.copyright && (
                 <p className="mt-4 text-xs text-text-dim/60 mono">© {apod.copyright.trim()}</p>
+              )}
+              {apod.link && (
+                <a
+                  href={apod.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block mt-4 text-xs text-accent hover:text-accent-bright transition-colors"
+                >
+                  Read it on science.nasa.gov →
+                </a>
               )}
             </div>
           </div>

@@ -68,15 +68,15 @@ function EpicCard({ img }: { img: EpicImage }) {
 }
 
 export default function EpicSection() {
-  const { epicImages, epicError, loadEpic } = useSpaceStore(
-    useShallow((s) => ({ epicImages: s.epicImages, epicError: s.epicError, loadEpic: s.loadEpic })),
+  const { epicImages, epicError, loadDaily } = useSpaceStore(
+    useShallow((s) => ({ epicImages: s.epicImages, epicError: s.errors.epic, loadDaily: s.loadDaily })),
   );
 
   useEffect(() => {
-    loadEpic();
-  }, [loadEpic]);
+    loadDaily();
+  }, [loadDaily]);
 
-  const retry = () => loadEpic(true);
+  const retry = () => loadDaily(true);
   const hasData = epicImages.length > 0;
 
   return (

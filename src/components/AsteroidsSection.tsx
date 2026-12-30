@@ -4,6 +4,7 @@ import { useSpaceStore } from '../store/useSpaceStore';
 import SectionHeader from './SectionHeader';
 import ErrorFallback, { StaleNotice } from './ErrorFallback';
 import { AsteroidSkeleton } from './Skeletons';
+import { toIsoDate } from '../services/nasa';
 import type { NeoAsteroid } from '../services/types';
 
 function AsteroidCard({ asteroid }: { asteroid: NeoAsteroid }) {
@@ -67,22 +68,23 @@ function AsteroidCard({ asteroid }: { asteroid: NeoAsteroid }) {
 }
 
 export default function AsteroidsSection() {
-  const { asteroids, asteroidsCount, asteroidsDate, asteroidsLoading, asteroidsError, loadAsteroids } = useSpaceStore(
+  const { asteroids, asteroidsCount, asteroidsDate, asteroidsLoading, asteroidsError, loadDaily } = useSpaceStore(
     useShallow((s) => ({
       asteroids: s.asteroids,
       asteroidsCount: s.asteroidsCount,
       asteroidsDate: s.asteroidsDate,
-      asteroidsLoading: s.asteroidsLoading,
-      asteroidsError: s.asteroidsError,
-      loadAsteroids: s.loadAsteroids,
+      asteroidsLoading: s.loading,
+      asteroidsError: s.errors.neo,
+      loadDaily: s.loadDaily,
     })),
   );
 
   useEffect(() => {
-    loadAsteroids();
-  }, [loadAsteroids]);
+    loadDaily();
+  }, [loadDaily]);
 
-  const retry = () => loadAsteroids(true);
+  const retry = () => loadDaily(true);
+  const onDay = asteroidsDate === toIsoDate() ? 'today' : `on ${asteroidsDate}`;
   const hasData = asteroids.length > 0;
   const hazardous = asteroids.filter((a) => a.is_potentially_hazardous_asteroid).length;
 
@@ -99,7 +101,7 @@ export default function AsteroidsSection() {
         title="Near-Earth Asteroids"
         subtitle={
           hasData
-            ? `${asteroidsCount} objects pass Earth today, ${hazardous} flagged potentially hazardous. Sorted by closest approach.`
+            ? `${asteroidsCount} objects pass Earth ${onDay}, ${hazardous} flagged potentially hazardous. Sorted by closest approach.`
             : 'Objects making a close approach to Earth today'
         }
       />

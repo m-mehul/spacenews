@@ -26,8 +26,8 @@ export default function ErrorFallback({ message, onRetry }: ErrorFallbackProps) 
 export function StaleNotice({ message, onRetry }: ErrorFallbackProps) {
   return (
     <div role="status" className="mb-6 flex flex-wrap items-center justify-center gap-3 text-xs text-text-dim">
-      <span className="mono px-2 py-0.5 rounded-full border border-danger/30 bg-danger/10 text-danger">OFFLINE</span>
-      <span>Showing cached data. {message}</span>
+      <span className="mono px-2 py-0.5 rounded-full border border-danger/30 bg-danger/10 text-danger">CACHED</span>
+      <span>Showing saved data. {message}</span>
       {onRetry && (
         <button onClick={onRetry} className="text-accent-bright hover:text-white underline-offset-2 hover:underline cursor-pointer">
           Retry

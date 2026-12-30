@@ -1,10 +1,9 @@
 import { useSpaceStore } from '../store/useSpaceStore';
-import { isDemoKey } from '../services/nasa';
 
 const YEAR = new Date().getFullYear();
 
 export default function Footer() {
-  const rateLimit = useSpaceStore((s) => s.rateLimit);
+  const generatedAt = useSpaceStore((s) => s.generatedAt);
 
   return (
     <footer className="border-t border-glass-border bg-void/80 backdrop-blur-md">
@@ -14,14 +13,18 @@ export default function Footer() {
           <span className="font-semibold text-white">Space Hopper</span>
           <span className="text-text-dim/50">·</span>
           <span>Powered by NASA Open APIs</span>
-          {rateLimit.remaining !== null && (
+          {generatedAt && (
             <span
               className="mono px-2 py-0.5 rounded-full border border-glass-border text-[10px]"
-              title="Requests left this hour on the configured NASA API key"
+              title="When NASA's data was last fetched for this site"
             >
-              QUOTA {rateLimit.remaining}
-              {rateLimit.limit !== null ? `/${rateLimit.limit}` : ''}
-              {isDemoKey ? ' · DEMO_KEY' : ''}
+              UPDATED{' '}
+              {new Date(generatedAt).toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
             </span>
           )}
         </div>
