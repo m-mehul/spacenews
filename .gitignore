@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Generated daily by scripts/fetch-daily.mjs (CI builds it fresh)
+public/data/
+
 # Environment — never commit secrets
 .env
 .env.local

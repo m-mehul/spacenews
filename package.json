@@ -4,7 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "data": "node --env-file-if-exists=.env scripts/fetch-daily.mjs",
+    "predev": "node --env-file-if-exists=.env scripts/fetch-daily.mjs --max-age=60",
     "dev": "vite",
+    "prebuild": "node --env-file-if-exists=.env scripts/fetch-daily.mjs --max-age=30",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
@@ -28,5 +31,8 @@
     "oxlint": "^1.81.0",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"
+  },
+  "engines": {
+    "node": ">=22.9"
   }
 }
