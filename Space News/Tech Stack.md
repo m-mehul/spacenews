@@ -1,6 +1,6 @@
 ---
 tags: [space-news, stack]
-updated: 2026-10-23
+updated: 2026-12-30
 ---
 
 # Tech Stack
@@ -19,6 +19,8 @@ Back to [[Space News - Overview]] · See also [[Architecture]]
 | Lint | oxlint | 1.8x | Fast, includes React hooks/purity rules |
 | Fonts | Inter + JetBrains Mono | Google Fonts | Sans for UI, mono for telemetry numbers |
 | Texture | NASA Visible Earth "Blue Marble" (land/ocean/ice, 2048×1024) | — | Public domain, stored in `src/assets/textures/` |
+| Data job | Node 22 script (`scripts/fetch-daily.mjs`), no dependencies | — | Fetches NASA server-side; key never bundled |
+| Hosting | GitHub Pages + GitHub Actions | — | Free for public repos; cron rebuild every 3 h |
 
 ## Design language
 

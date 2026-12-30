@@ -1,14 +1,14 @@
 ---
 tags: [space-news, api, nasa]
 verified: 2026-10-23
-updated: 2026-10-23
+updated: 2026-12-30
 ---
 
 # API Endpoints
 
 Back to [[Space News - Overview]] · How they're called: [[Architecture]] · History: [[Dev Log]]
 
-All calls go through `src/services/nasa.ts`. The key comes from `VITE_NASA_API_KEY` (falls back to `DEMO_KEY`). Every endpoint below was verified with a real request on **2026-10-23** before the UI depended on it.
+Since 2026-12-30 all calls are made server-side by `scripts/fetch-daily.mjs` (GitHub Actions every 3 h, or `npm run data` locally), which writes `public/data/daily.json` for the site. The key comes from `NASA_API_KEY` (a GitHub secret in production, `.env` locally) and falls back to `DEMO_KEY`. The browser never sees it. Endpoints were verified with real requests on **2026-10-23** and re-checked on **2026-12-30**.
 
 ## Rate limits
 
@@ -17,7 +17,7 @@ All calls go through `src/services/nasa.ts`. The key comes from `VITE_NASA_API_K
 | `DEMO_KEY` | 30 requests/hour and 50/day **per IP** | Fine for a quick look, runs out fast |
 | Personal key (free, api.nasa.gov) | 1,000 requests/hour by default | Each response reports `X-RateLimit-Limit` / `X-RateLimit-Remaining` |
 
-The app reads `X-RateLimit-Remaining` after each call and shows it in the footer ("QUOTA"). Responses are cached in the Zustand store and persisted to localStorage, so normal browsing makes at most about 3 requests per endpoint TTL. HTTP 429 becomes a friendly "rate limit reached" message and is never retried.
+The scheduled job makes about 3 api.nasa.gov requests per run (8 runs a day, so roughly 24 a day), however many people visit the site. HTTP 429 is never retried; the affected section keeps the previous run's data.
 
 > [!danger] Never paste responses with `links` into notes or logs
 > NeoWs `links.self/next/prev` echo the full request URL **including `api_key`**. The service strips `links` before anything is cached.
@@ -28,7 +28,8 @@ The app reads `X-RateLimit-Remaining` after each call and shows it in the footer
 
 - **URL:** `GET https://api.nasa.gov/planetary/apod`
 - **Params:** `api_key` (required), `date=YYYY-MM-DD` (optional), `start_date`/`end_date`, `count`, `thumbs`
-- **Used as:** no date first; on any non-429 failure, retry with yesterday's date.
+- **Used as:** today's entry (no date). If it fails or returns the logo placeholder, the script uses the APOD post in the nasa.gov news feed (below).
+- **Status on 2026-12-30:** ❌ **503 Service Unavailable** on every try, and once a 20 s timeout. The feed fallback served today's APOD ("Geminids Above the Road to a New Year").
 - **Status on 2026-10-23:** ⚠️ **flaky and degraded.**
   - About half of requests return `500 {"code":500,"msg":"Internal Service Error"}`. The client's retries absorb this.
   - Successful responses currently carry a placeholder: `title: "NASA Science"` and `url`/`hdurl` pointing at a 121 px NASA logo, with the same explanation for every date. The UI detects images narrower than 400 px and shows an "Open it on apod.nasa.gov" card instead of a stretched logo.
@@ -127,6 +128,31 @@ https://epic.gsfc.nasa.gov/archive/natural/{YYYY}/{MM}/{DD}/{format}/{image}.{ex
 All three returned 200 for `epic_1b_20261020003633`, and the gallery loaded all six images (1080 px) in the browser. The direct `epic.gsfc.nasa.gov` archive needs no key, so image URLs never expose it. (`api.nasa.gov/EPIC/archive/...` also works but requires `api_key`.)
 
 `date` is UTC, and the UI parses it as `YYYY-MM-DDTHH:mm:ssZ`.
+
+---
+
+## nasa.gov news feed (RSS)
+
+- **URL:** `GET https://www.nasa.gov/news-release/feed/`. No key, sends `Access-Control-Allow-Origin: *`, about 220 KB.
+- **Returns:** the 10 newest items across nasa.gov and science.nasa.gov, including a daily post titled `APOD: <YYYY Month DD> – <title>` (category `APOD`).
+- **Status:** ✅ 200 on 2026-12-30
+- **Parsed fields:** `title`, `link`, `pubDate`, `category[]`, `description` (summary), and the first content image from `content:encoded`.
+- **Gotchas:**
+  - Categories and descriptions are wrapped in `<![CDATA[…]]>`. Unwrap the CDATA before stripping tags, or the whole value disappears.
+  - Images in `content:encoded` are `assets.science.nasa.gov/dynamicimage/...?w=20` thumbnails. Replacing the query with `?w=800` (news) or `?w=1600` (APOD) returns a proper size.
+  - Some posts' only image is the NASA "meatball" logo, which is skipped; those cards show a placeholder.
+- **APOD from the feed:** the post's `<p>` starting with `Explanation:` is the explanation, and the first content image is the picture. `apod.nasa.gov` now redirects to `science.nasa.gov/apod/`.
+
+```json
+{
+  "title": "Counting Down to 2027: Two",
+  "link": "https://science.nasa.gov/earth/earth-observatory/counting-down-to-2027-two/",
+  "date": "2026-12-30T05:00:00.000Z",
+  "categories": ["Earth Observatory", "Surface Water"],
+  "summary": "A plume of sediment swirls into the shape of the number “2” in Lake Skadar on the Balkan Peninsula.",
+  "image": "https://assets.science.nasa.gov/dynamicimage/assets/science/esd/eo/images/iotd/2026/counting-down-to-2027-two/countdowntwo_iss062e040353.jpg?w=800"
+}
+```
 
 ---
 

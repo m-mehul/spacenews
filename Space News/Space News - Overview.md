@@ -1,9 +1,10 @@
 ---
 tags: [space-news, project, overview]
 codename: Space Hopper
-status: Stage 1 complete
+status: Live on GitHub Pages
 repo: https://github.com/m-mehul/spacenews
-updated: 2026-10-23
+updated: 2026-12-30
+live: https://m-mehul.github.io/spacenews/
 ---
 
 # Space News — Overview
@@ -15,7 +16,8 @@ updated: 2026-10-23
 | Section | Source | Note |
 | --- | --- | --- |
 | Hero | Three.js / React Three Fiber | Drag-to-rotate Earth, atmosphere glow, parallax starfield, clickable data nodes |
-| Picture of the Day | APOD | Image, video or "other" media, with fallback |
+| Picture of the Day | APOD | Image, video or "other" media; falls back to the nasa.gov feed's APOD post |
+| Latest from NASA | nasa.gov news RSS | Seven newest stories with image, category and summary |
 | Near-Earth Asteroids | NeoWs feed | Today's close approaches, sorted by miss distance |
 | Earth from Space | EPIC (DSCOVR) | Six frames spread across the latest day |
 
@@ -29,17 +31,19 @@ updated: 2026-10-23
 
 ## Status
 
-- **Stage 1: done.** Local app, NASA integration, 3D landing page, docs, GitHub.
-- **Stage 2: planned only.** See [[Stage 2 Plan]].
+- **Stage 1: done (2026-10-23).** Local app, NASA integration, 3D landing page, docs, GitHub.
+- **Online: done (2026-12-30).** Free hosting on GitHub Pages at https://m-mehul.github.io/spacenews/. A scheduled GitHub Actions job fetches NASA's data every 3 hours and redeploys, so the site updates daily by itself. See [[Architecture]] and [[Dev Log]].
+- **Azure plan:** no longer needed for hosting; kept as an option in [[Stage 2 Plan]].
 
 ## Running it
 
 ```bash
 npm install
-cp .env.example .env   # then put your own key in VITE_NASA_API_KEY
+cp .env.example .env   # then put your own key in NASA_API_KEY
+npm run data           # fetch today's NASA data (dev/build also do this when it's stale)
 npm run dev            # http://localhost:5173
 npm run build          # type-check + production bundle in dist/
 ```
 
-> [!warning] API key visibility
-> `VITE_` variables are **inlined into the browser bundle**. Anyone can read `VITE_NASA_API_KEY` in DevTools on the deployed site. That is acceptable for local Stage 1 work, but [[Stage 2 Plan]] moves every NASA call behind an Azure Function so the key stays server-side.
+> [!success] API key stays server-side
+> In Stage 1 the key was a `VITE_` variable, which Vite inlines into the browser bundle. Since 2026-12-30 the browser never calls NASA: a Node script reads `NASA_API_KEY` (a GitHub Actions secret in production) and publishes a static `data/daily.json`. The deploy job fails if the key ever appears in the built files.

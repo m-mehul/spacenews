@@ -1,15 +1,17 @@
 ---
 tags: [space-news, plan, azure]
-status: planned (not executed)
-updated: 2026-10-23
+status: superseded for hosting (GitHub Pages, 2026-12-30); optional
+updated: 2026-12-30
 ---
 
 # Stage 2 Plan: Azure (not executed)
 
 Back to [[Space News - Overview]] · Current design: [[Architecture]] · Endpoints: [[API Endpoints]] · History: [[Dev Log]]
 
-> [!important] Plan only
-> Nothing in this note has been built. No Azure resources, config files or pipelines exist yet.
+> [!note] Superseded for hosting (2026-12-30)
+> The site went online for free on **GitHub Pages** instead (see [[Dev Log]]). The key problem this plan solved, keeping the key out of the browser, is handled by a scheduled GitHub Actions job that fetches NASA data server-side and publishes a static file. Nothing below has been built.
+>
+> Revisit this plan only if the site needs **live per-request** data or user-specific features that a static file can't provide.
 
 ## Why
 

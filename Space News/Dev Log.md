@@ -1,11 +1,34 @@
 ---
 tags: [space-news, devlog]
-updated: 2026-10-23
+updated: 2026-12-30
 ---
 
 # Dev Log
 
-Back to [[Space News - Overview]] · [[Architecture]] · [[API Endpoints]] · [[Tech Stack]] · Next: [[Stage 2 Plan]]
+Back to [[Space News - Overview]] · [[Architecture]] · [[API Endpoints]] · [[Tech Stack]] · [[Stage 2 Plan]]
+
+## 2026-12-30: Going online (GitHub Pages, daily updates)
+
+**Goal:** put the site online for free, showing the Picture of the Day and other daily NASA news every day.
+
+**Decisions**
+- **Hosting:** GitHub Pages. It's free for public repos, so the repo is being switched to public; its full history was scanned clean of the key first. Azure, from [[Stage 2 Plan]], would have needed an account and a CLI sign-in; AWS's CLI session had expired. Neither is needed now.
+- **Keeping the key secret without a server:** a scheduled GitHub Actions job fetches NASA's data and publishes a static `data/daily.json`. This replaces the Azure Function proxy idea; the key lives only in the `NASA_API_KEY` repository secret.
+- **"Daily NASA news":** headlines from the nasa.gov news RSS feed, as the new **Latest from NASA** section. Space-weather alerts (DONKI) were considered and left out for now.
+
+**What changed**
+- `scripts/fetch-daily.mjs`: APOD, NeoWs, EPIC and the news feed, with retries, per-section fallback to the previous run, and key redaction and refusal. `npm run dev` and `npm run build` call it when the file is stale.
+- Front end: the service and store now load one file (`loadDaily`), with per-section error and staleness notices. The footer shows the last update time. New `NewsSection`, a News nav link and a fourth hero node.
+- `.github/workflows/deploy.yml`: deploys on push, every 3 h and on demand. It fails if the key appears in `dist/`, and a keepalive step stops GitHub pausing the schedule after 60 inactive days.
+- The env var was renamed from `VITE_NASA_API_KEY` to `NASA_API_KEY` (the value in `.env` was kept).
+
+**Issues hit**
+- **APOD API down:** 503 on every request, so the feed's APOD post is now the automatic fallback. Today's APOD shows correctly.
+- **CDATA bug:** categories and summaries came out empty because the tag stripper removed `<![CDATA[…]]>` as if it were a tag. Fixed by unwrapping CDATA first.
+- **Logo images:** a contract-award story's only image was the NASA meatball logo, so it's skipped and the card shows a placeholder.
+- **Tablet hero:** with four nodes, portrait tablets (aspect about 0.78) pushed the top nodes under the navbar. The portrait scale is now capped at 0.55.
+
+**Verified locally:** lint and build are clean. The `/spacenews/` base-path build serves `index.html`, assets and `data/daily.json`. In the browser: today's APOD, 7 news cards, 2 asteroids, EPIC and all four hero nodes, with no console errors. The secret scan (tree, history, build) is clean.
 
 ## 2026-10-07: Antigravity session (incomplete)
 
