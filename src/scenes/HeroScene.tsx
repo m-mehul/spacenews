@@ -22,6 +22,7 @@ const NODES: NodeSpec[] = [
   { id: 'apod', label: '📷 Picture of the Day', color: '#6c63ff', wide: [2.7, 1.7, 0.6], tall: [0.3, 3.3, 0] },
   { id: 'asteroids', label: '☄️ Near-Earth Asteroids', color: '#00d4ff', wide: [-2.5, -0.7, 0.6], tall: [-1.1, -3.0, 0.5] },
   { id: 'epic', label: '🌍 Earth from Space', color: '#00e676', wide: [2.5, -1.8, 0.4], tall: [1.1, -3.7, -0.5] },
+  { id: 'news', label: '📰 NASA News', color: '#ffb347', wide: [-2.4, 1.5, -0.4], tall: [-0.9, 4.1, -0.3] },
 ];
 
 function scrollTo(id: string) {
@@ -33,9 +34,11 @@ function FitToViewport({ children }: { children: (tall: boolean) => ReactNode })
   const { width, height } = useThree((s) => s.size);
   const aspect = width / Math.max(height, 1);
   const tall = aspect < 1;
-  // At z=6 / fov 50 the visible half-width is ~2.8 * aspect; keep the globe, its
-  // glow and the node labels inside it on narrow and portrait viewports.
-  const scale = Math.min(1, aspect * (tall ? 1.05 : 0.7));
+  // At z=6 / fov 50 the visible half-height is ~2.8 and half-width ~2.8 * aspect.
+  // Wide: shrink only when the globe + side nodes would overflow horizontally.
+  // Tall: nodes stack above/below the globe (y from -3.9 to 4.3), so also cap the
+  // scale so the top node clears the navbar on tablets as well as phones.
+  const scale = tall ? Math.min(aspect * 1.05, 0.55) : Math.min(1, aspect * 0.7);
   return <group scale={scale}>{children(tall)}</group>;
 }
 

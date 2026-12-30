@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 const NAV_LINKS = [
   { label: 'Home', href: '#hero' },
   { label: 'APOD', href: '#apod' },
+  { label: 'News', href: '#news' },
   { label: 'Asteroids', href: '#asteroids' },
   { label: 'Earth', href: '#epic' },
 ];

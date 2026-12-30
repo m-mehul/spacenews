@@ -4,6 +4,7 @@ import LoadingScreen from '../components/LoadingScreen';
 import ApodSection from '../components/ApodSection';
 import AsteroidsSection from '../components/AsteroidsSection';
 import EpicSection from '../components/EpicSection';
+import NewsSection from '../components/NewsSection';
 import AnimatedSection from '../components/AnimatedSection';
 import SceneErrorBoundary from '../components/SceneErrorBoundary';
 import Footer from '../components/Footer';
@@ -72,6 +73,10 @@ export default function HomePage() {
       <main>
         <AnimatedSection id="apod">
           <ApodSection />
+        </AnimatedSection>
+
+        <AnimatedSection id="news">
+          <NewsSection />
         </AnimatedSection>
 
         <AnimatedSection id="asteroids">
